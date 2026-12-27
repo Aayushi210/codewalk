@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>SplitMate</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 32rem; margin: 2rem auto; padding: 0 1rem }
+    input, select, button { font: inherit; padding: .5rem; margin: .25rem 0; width: 100%; box-sizing: border-box }
+  </style>
+</head>
+<body>
+  <h1>SplitMate</h1>
+  <form id="group-form">
+    <input id="group-name" placeholder="Group name, like Goa trip" required>
+    <input id="group-members" placeholder="Members, separated by commas" required>
+    <button>Create group</button>
+  </form>
+  <form id="expense-form" hidden>
+    <input id="what" placeholder="What was it for?" required>
+    <input id="rupees" type="number" min="0.01" step="0.01" placeholder="Amount in rupees" required>
+    <select id="payer"></select>
+    <button>Add expense</button>
+  </form>
+  <ul id="payments"></ul>
+  <p id="message" role="status"></p>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

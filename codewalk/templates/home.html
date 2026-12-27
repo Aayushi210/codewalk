@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Codewalk</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:#0b56c0;color:#fff;font:17px/1.5 Overpass,"Segoe UI",system-ui,sans-serif;display:grid;align-items:center;padding:32px max(5vw,16px)}
+main{width:100%;max-width:1080px;margin:auto;display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+h1{font-size:clamp(38px,6vw,52px);line-height:1.05;margin:0 0 14px;font-weight:800;text-wrap:balance}p{margin:0 0 18px;max-width:52ch}
+label{display:block;font-weight:600;margin:0 0 6px}
+input[type=url],input[type=file]{width:100%;min-height:50px;font:inherit;font-size:16px;border:0;border-radius:8px;background:#fff;color:#101b2d;padding:11px 14px;margin-bottom:18px}
+button{min-height:52px;width:100%;border:0;border-radius:8px;background:#ffd42a;color:#101b2d;font:800 18px Overpass,sans-serif;cursor:pointer}button:disabled{opacity:.6}
+:focus-visible{outline:3px solid #ffd42a;outline-offset:3px}.check{display:flex;gap:10px;margin-bottom:18px}.check[hidden]{display:none}.check input{width:22px;height:22px;flex:none;accent-color:#ffd42a}
+#say{min-height:3em;margin:14px 0 0;font-weight:600}svg{width:100%;height:auto}
+@media(max-width:760px){main{grid-template-columns:1fr;gap:28px}svg{display:none}}
+</style>
+</head>
+<body><main>
+<form id="form">
+  <h1>Understand any codebase</h1>
+  <p>Give it a project. You get a map of how it fits together, one request to follow from click to database, and the order to read the files in.</p>
+  <label for="link">GitHub link</label><input id="link" name="link" type="url" placeholder="https://github.com/owner/repository">
+  <label for="file">Or a .zip of the project</label><input id="file" name="file" type="file" accept=".zip">
+  <label class="check" __AI__><input type="checkbox" id="ai" name="use_ai" value="true"><span>Let Claude write clearer explanations. This sends the code to the Claude API.</span></label>
+  <button id="go">Create the guide</button>
+  <p id="say" role="status"></p>
+</form>
+<svg viewBox="0 0 420 460" role="img" aria-label="A route passing through a screen, a front door, rules and data" font-family="Overpass,Segoe UI,sans-serif" font-weight="600" font-size="17">
+  <g stroke="#fff" stroke-opacity=".4">
+    <path d="M0 115H420M0 230H420M0 345H420"/><path d="M90 75V265M330 75V150M330 190V380" fill="none" stroke-width="2"/></g>
+  <path d="M210 58C210 110 210 120 210 172S110 240 110 287 250 350 250 402" fill="none" stroke="#ffd42a" stroke-width="8"/>
+  <g fill="#fff"><rect x="140" y="36" width="140" height="44" rx="8"/><rect x="140" y="151" width="140" height="44" rx="8"/><rect x="40" y="266" width="140" height="44" rx="8"/><rect x="290" y="151" width="90" height="44" rx="8"/><rect x="180" y="381" width="140" height="44" rx="8" fill="#ffd42a"/></g>
+  <g fill="#101b2d" text-anchor="middle"><text x="210" y="64">Screen</text><text x="210" y="179">Front door</text><text x="110" y="294">Rules</text><text x="335" y="179">Login</text><text x="250" y="409">Data</text></g>
+</svg>
+</main>
+<script>
+const form = document.getElementById('form'), say = document.getElementById('say'), go = document.getElementById('go');
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  go.disabled = true; say.textContent = 'Reading the project. Large ones can take a minute.';
+  try {
+    const reply = await fetch('/guide', { method: 'POST', body: new FormData(form) });
+    if (!reply.ok) throw new Error((await reply.json().catch(() => ({}))).error || 'Something went wrong. Check the link or file and try again.');
+    location.href = URL.createObjectURL(new Blob([await reply.text()], { type: 'text/html' }));
+  } catch (error) { say.textContent = error.message; }
+  go.disabled = false;
+});
+</script>
+</body>
+</html>

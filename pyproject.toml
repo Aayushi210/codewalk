@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "codewalk"
+version = "0.1.0"
+description = "Turns any codebase into a guide that is easy to learn from"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["fastapi", "uvicorn", "python-multipart"]
+
+[project.optional-dependencies]
+ai = ["anthropic"]
+dev = ["pytest", "httpx"]
+
+[project.scripts]
+codewalk = "codewalk.cli:main"
+
+[tool.setuptools]
+packages = ["codewalk", "codewalk.templates"]
+
+[tool.setuptools.package-data]
+codewalk = ["templates/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

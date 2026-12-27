@@ -1,0 +1,82 @@
+# Codewalk
+
+Codewalk turns any codebase into a guide that is easy to learn from. Give it a folder, a `.zip` file or a GitHub link, and it creates one HTML page with:
+
+- a **map** of the project, from the screen down to the database
+- **requests to follow**, from the click on the page to the last function, with the code at every stop
+- a **learning path**: which files to read, in which order, with questions to check yourself
+- every file and function explained, with links to what it uses and what uses it
+- how to run the project, words to know, and practice tasks
+
+## Install it
+
+You need Python 3.10 or newer, and Git if you want to use GitHub links.
+
+```bash
+pip install -e .
+```
+
+## Use the web app
+
+```bash
+codewalk serve
+```
+
+Open http://127.0.0.1:8765, then paste a GitHub link or choose a `.zip` file.
+
+## Use the command line
+
+```bash
+codewalk explain path/to/project
+codewalk explain https://github.com/owner/repository -o guide.html
+codewalk explain sample/splitmate
+```
+
+Codewalk only reads the project. It never runs the project's code.
+
+## Clearer explanations with Claude (optional)
+
+Without AI, explanations come from the code's own comments, names and README. With `--ai`, Claude rewrites them in simpler words and adds a short story of how the parts work together. This sends the project's code to the Claude API and uses paid credits.
+
+```bash
+pip install -e ".[ai]"
+export ANTHROPIC_API_KEY=your-key        # Windows PowerShell: $env:ANTHROPIC_API_KEY="your-key"
+codewalk explain path/to/project --ai
+```
+
+Claude changes only the words. The map and the requests always come from the code. Set `CODEWALK_MODEL` or use `--model` to choose another model.
+
+## How it works
+
+```
+source.py          gets the files (folder, zip or GitHub)
+   ↓
+scan.py            keeps the useful files and hides passwords and keys
+   ↓
+parse_python.py    finds functions, classes, routes and calls
+parse_braces.py    does the same for JavaScript, TypeScript, Java, C#, Go and PHP
+   ↓
+link.py            connects files, calls, and page requests to server routes
+   ↓
+guide.py           writes the map, the requests, the learning path and the tasks
+   ↓
+ai.py              (optional) asks Claude for clearer words
+   ↓
+render.py          puts everything into templates/guide.html
+```
+
+`pipeline.py` runs these steps in order. `cli.py` and `web.py` are the two ways to start it.
+
+## Limits
+
+- Python is read with Python's own parser. The other languages are read with patterns, which can miss unusual styles of code.
+- Ruby, Rust, Kotlin, Swift, C and C++ files are listed, but their functions are not explained.
+- A call is followed only when the code makes clear which function it reaches. Calls chosen while the program runs can be missing.
+- The web app is made for your own computer. Before you put it on the internet, add login, rate limits and a job queue.
+
+## Run the tests
+
+```bash
+pip install -e ".[dev]"
+pytest
+```
