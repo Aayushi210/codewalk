@@ -178,3 +178,33 @@ def test_every_link_in_the_sample_guide_points_to_a_real_line():
         lines = (Path(SAMPLE) / file["path"]).read_text().split("\n")
         for symbol in file["symbols"]:
             assert re.search(rf"\b{symbol['name'].split('.')[-1]}\b", lines[symbol["line"] - 1])
+
+
+def test_highlighted_lines_really_call_the_next_stop():
+    guide = explain(SAMPLE)
+    for journey in guide["journeys"]:
+        for stop in journey["stops"]:
+            if stop["by"] is None:
+                continue
+            caller = journey["stops"][stop["by"]]
+            line = (Path(SAMPLE) / caller["file"]).read_text().split("\n")[stop["at"] - 1]
+            assert ("fetch(" if stop["how"] == "http" else stop["name"] + "(") in line
+
+
+def test_chat_question_goes_to_claude(monkeypatch):
+    sent = []
+    monkeypatch.setattr(ai, "ask", lambda messages: sent.append(messages) or "It settles debts.")
+    client = TestClient(app)
+    turn = {"messages": [{"role": "user", "content": "What is settle_up?"}]}
+    assert client.post("/ask", json=turn).json() == {"text": "It settles debts."}
+    assert sent == [turn["messages"]]
+    assert client.post("/ask", json={"messages": []}).status_code == 422
+    assert client.post("/ask", json={"messages": [{"role": "user", "content": "x" * 300_000}]}).status_code == 413
+    assert client.post("/ask", content=json.dumps(turn), headers={"content-type": "text/plain"}).status_code in (415, 422)
+    assert client.post("/ask", json=turn, headers={"host": "evil.example"}).status_code == 400
+
+
+def test_chat_without_a_key_says_so(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    reply = TestClient(app).post("/ask", json={"messages": [{"role": "user", "content": "Hi"}]})
+    assert reply.status_code == 502 and "ANTHROPIC_API_KEY" in reply.json()["detail"]

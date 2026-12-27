@@ -2,9 +2,13 @@
 import tempfile
 from pathlib import Path
 
-from fastapi import FastAPI, Form, Request, UploadFile
+from typing import Literal
+
+from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse
+from pydantic import BaseModel, Field
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from codewalk import ai
 from codewalk.pipeline import explain
@@ -15,6 +19,18 @@ MAX_UPLOAD = 50 * 1024 * 1024
 HOME = Path(__file__).parent / "templates" / "home.html"
 
 app = FastAPI(title="Codewalk", docs_url=None, redoc_url=None, openapi_url=None)
+# Only pages opened from this computer may use the app, so another website cannot spend the API key.
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
+MAX_QUESTION = 260_000
+
+
+class Turn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1)
+
+
+class Question(BaseModel):
+    messages: list[Turn] = Field(min_length=1, max_length=20)
 
 
 @app.exception_handler(SourceError)
@@ -46,4 +62,19 @@ async def make_guide(link: str = Form(""), use_ai: bool = Form(False), file: Upl
         guide = await run_in_threadpool(explain, link.strip(), use_ai)
     else:
         raise SourceError("Paste a GitHub link that starts with https://, or choose a .zip file.")
+    guide["ask"] = ai.available()       # tells the page that its chat can use Claude
     return render(guide)
+
+
+@app.post("/ask")
+async def answer(question: Question, request: Request) -> dict:
+    """Sends a chat question to Claude. JSON only, which other websites are not allowed to send."""
+    if not request.headers.get("content-type", "").startswith("application/json"):
+        raise HTTPException(415, "Send JSON")
+    if sum(len(turn.content) for turn in question.messages) > MAX_QUESTION:
+        raise HTTPException(413, "This question is too long")
+    try:
+        text = await run_in_threadpool(ai.ask, [turn.model_dump() for turn in question.messages])
+    except ai.AIError as error:
+        raise HTTPException(502, str(error))
+    return {"text": text}

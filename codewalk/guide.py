@@ -13,7 +13,8 @@ from codewalk.words import LAYERS, TOOLS
 LAYER_ORDER = ["ui", "api", "logic", "data", "shared", "outside"]
 MAX_NODES = 26
 MAX_STOPS = 12
-MAX_CODE_LINES = 45
+MAX_CODE_LINES = 60
+MAX_CODE_TOTAL = 1_500_000        # characters of code kept in one guide
 
 
 def build_guide(project: Project) -> dict:
@@ -40,6 +41,7 @@ def build_guide(project: Project) -> dict:
         "nodes": nodes, "edges": edges, "journeys": journeys,
         "run": find_run_steps(project, readme),
         "files": describe_files(project, node_of),
+        "code": collect_code(project, journeys),
         "notes": project.skipped + limits(project),
         "ai": False,
     }
@@ -233,6 +235,34 @@ def code_of(file, symbol):
     return {"start": symbol.line, "text": "\n".join(l[indent:] for l in lines[:MAX_CODE_LINES]), "cut": len(lines) - MAX_CODE_LINES if cut else 0}
 
 
+def collect_code(project, journeys):
+    """Keeps the code of each function once. Functions on a trip come first."""
+    wanted = [(s["file"], s["name"]) for j in journeys for s in j["stops"]]
+    wanted += [(f.path, s.name) for f in project.files.values() for s in f.symbols]
+    code, size = {}, 0
+    for path, name in dict.fromkeys(wanted):
+        file = project.files[path]
+        piece = code_of(file, file.symbol(name))
+        size += len(piece["text"])
+        if size > MAX_CODE_TOTAL:
+            project.skipped.append("This project is large, so the code of some functions is not shown.")
+            break
+        code[f"{path}::{name}"] = piece
+    return code
+
+
+def calling_line(file, symbol, target):
+    """Finds the line in a function that calls the next one, to highlight it."""
+    name = re.escape(target.split(".")[-1])
+    lines = file.text.split("\n")
+    for pattern in (rf"\b{name}\s*(?:<[^>]*>)?\(", rf"\b{name}\b"):
+        for number in range(symbol.line + (symbol.end > symbol.line), symbol.end + 1):
+            line = lines[number - 1]
+            if re.search(pattern, line) and not line.lstrip().startswith(("#", "//", "*", "/*", '"""')):
+                return number
+    return None
+
+
 def describe_files(project, node_of):
     callers = {}
     for file in project.files.values():
@@ -279,33 +309,38 @@ def build_journeys(project, node_of, tools):
     for route in project.routes:
         stops, visited = [], set()
 
-        def add(path, name, came_from, how):
+        def add(path, name, by, how, at=None):
+            """Adds a stop and returns its position. `by` is the position of the stop that calls it."""
             symbol = files[path].symbol(name)
             if not symbol or symbol.kind == "class" or (path, name) in visited or len(stops) >= MAX_STOPS:
-                return False
+                return None
             visited.add((path, name))
             about, guess = describe_symbol(symbol)
             next_names = [t[1] for t in symbol.targets if files[t[0]].symbol(t[1]).kind != "class"]
+            if by is not None and at is None:
+                caller = files[stops[by]["file"]]
+                at = calling_line(caller, caller.symbol(stops[by]["name"]), name)
+            body = "\n".join(files[path].text.split("\n")[symbol.line - 1:symbol.end])
             stops.append({
-                "file": path, "name": name, "node": node_of.get(path), "from": came_from, "how": how,
-                "about": about, "guess": guess, "code": code_of(files[path], symbol),
-                "calls": list(dict.fromkeys(next_names)), "errors": symbol.errors,
-                "store": stores.get(path) if re.search(r"\b(execute\w*|query|find\w*|insert\w*|connect|commit)\s*\(", "\n".join(files[path].text.split("\n")[symbol.line - 1:symbol.end])) else None,
+                "file": path, "name": name, "node": node_of.get(path), "how": how, "by": by, "at": at,
+                "from": stops[by]["node"] if by is not None else None,
+                "about": about, "guess": guess, "calls": list(dict.fromkeys(next_names)), "errors": symbol.errors,
+                "store": stores.get(path) if re.search(r"\b(execute\w*|query|find\w*|insert\w*|connect|commit)\s*\(", body) else None,
             })
-            return True
+            return len(stops) - 1
 
-        chain = page_side(route, project, callers)
+        chain, request_line = page_side(route, project, callers)
         previous = None
         for path, name in chain:
-            add(path, name, previous, "call")
-            previous = node_of.get(path)
+            previous = add(path, name, previous, "call")
 
-        def follow(path, name, came_from, how):
-            if add(path, name, came_from, how):
+        def follow(path, name, by, how, at=None):
+            position = add(path, name, by, how, at)
+            if position is not None:
                 for target in files[path].symbol(name).targets:
-                    follow(*target, node_of.get(path), "call")
+                    follow(*target, position, "call")
 
-        follow(route.file, route.handler, previous, "http" if chain else "start")
+        follow(route.file, route.handler, previous, "http" if chain else "start", request_line)
         if not any(s["file"] == route.file for s in stops):
             continue
         journeys.append({"method": route.method, "path": route.path, "stops": stops, "full": len(stops) >= MAX_STOPS})
@@ -314,7 +349,7 @@ def build_journeys(project, node_of, tools):
 
 
 def page_side(route, project, callers):
-    """Finds the page function that sends this request, and what calls it."""
+    """Finds the page function that sends this request, what calls it, and the line that sends it."""
     wanted = f"{route.method} {route.path}"
     for (path, target), names in project.http_edges.items():
         if target != route.file or wanted not in names:
@@ -330,8 +365,8 @@ def page_side(route, project, callers):
                 if not above:
                     break
                 chain.insert(0, above[0])
-            return chain
-    return []
+            return chain, call.line
+    return [], None
 
 
 def same_ending(called, answered):

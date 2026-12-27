@@ -64,6 +64,27 @@ def improve(guide: dict, files: dict, model: str = "", client=None) -> dict:
     return merge(guide, answer)
 
 
+def ask(messages: list, model: str = "", client=None) -> str:
+    """Answers one chat question. The guide's page sends the relevant parts of the project."""
+    if client is None:
+        if not available():
+            raise AIError("Set ANTHROPIC_API_KEY to ask Claude.")
+        try:
+            import anthropic
+        except ImportError:
+            raise AIError('Install the extra first: pip install "codewalk[ai]"')
+        client = anthropic.Anthropic()
+    try:
+        message = client.messages.create(
+            model=model or os.environ.get("CODEWALK_MODEL") or DEFAULT_MODEL, max_tokens=4_000, messages=messages)
+    except Exception as error:
+        raise AIError(f"Claude could not be reached: {error}")
+    text = "".join(block.text for block in message.content if block.type == "text").strip()
+    if not text:
+        raise AIError("Claude gave no answer. Try asking in another way.")
+    return text
+
+
 def build_prompt(guide: dict, files: dict) -> str:
     """Sends the most connected files first, until the size limit is reached."""
     ranked = sorted((f for f in guide["files"] if f["layer"] != "tests"), key=lambda f: -len(f["usedBy"]) - len(f["uses"]))

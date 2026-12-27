@@ -4,6 +4,8 @@ Codewalk turns any codebase into a guide that is easy to learn from. Give it a f
 
 - a **map** of the project, from the screen down to the database
 - **requests to follow**, from the click on the page to the last function, with the code at every stop
+- the **current step highlighted**: on the map, in the list of stops, and on the exact line of code that leads to the next stop
+- a **chat**: ask a doubt in your own words, and it answers and shows that part of the guide
 - a **learning path**: which files to read, in which order, with questions to check yourself
 - every file and function explained, with links to what it uses and what uses it
 - how to run the project, words to know, and practice tasks
@@ -45,6 +47,16 @@ codewalk explain path/to/project --ai
 ```
 
 Claude changes only the words. The map and the requests always come from the code. Set `CODEWALK_MODEL` or use `--model` to choose another model.
+
+## The chat
+
+| Where you open the guide | Who answers |
+| --- | --- |
+| Web app with `ANTHROPIC_API_KEY` set | Claude, using your key. Your question and parts of the project's code are sent to the Claude API. |
+| Published as a Claude artifact that allows Claude | Claude, using the viewer's own Claude usage |
+| Anywhere else, such as a saved HTML file | A built-in finder that searches the guide, without AI |
+
+If Claude cannot answer, the finder takes over. Both can only show parts that exist in the guide.
 
 ## How it works
 
