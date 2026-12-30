@@ -6,10 +6,11 @@ from codewalk.scan import scan
 from codewalk.source import SourceError, open_source
 
 
-def explain(source: str, use_ai: bool = False, model: str = "") -> dict:
+def explain(source: str, use_ai: bool = False, model: str = "", extra_notes: tuple = ()) -> dict:
     """Builds the guide for a folder, a .zip file or a GitHub link."""
     with open_source(source) as (folder, name):
         files, notes = scan(folder)
+        notes += extra_notes
     if not any(f.language != "Project file" for f in files.values()):
         raise SourceError("No code files were found there.")
     guide = build_guide(build(name, files, notes))

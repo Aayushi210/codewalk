@@ -13,7 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from codewalk import ai
 from codewalk.pipeline import explain
 from codewalk.render import render
-from codewalk.source import SourceError
+from codewalk.source import SourceError, read_link
 
 MAX_UPLOAD = 50 * 1024 * 1024
 HOME = Path(__file__).parent / "templates" / "home.html"
@@ -58,10 +58,10 @@ async def make_guide(link: str = Form(""), use_ai: bool = Form(False), file: Upl
                         raise SourceError("This file is larger than 50 MB. Remove folders such as node_modules and try again.")
                     out.write(chunk)
             guide = await run_in_threadpool(explain, str(archive), use_ai)
-    elif link.strip().startswith("https://"):
+    elif read_link(link):
         guide = await run_in_threadpool(explain, link.strip(), use_ai)
     else:
-        raise SourceError("Paste a GitHub link that starts with https://, or choose a .zip file.")
+        raise SourceError("Paste a link like https://github.com/owner/repository, or choose a .zip file.")
     guide["ask"] = ai.available()       # tells the page that its chat can use Claude
     return render(guide)
 

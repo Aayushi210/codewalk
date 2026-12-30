@@ -14,7 +14,10 @@ from contextlib import contextmanager
 from pathlib import Path
 
 GITHUB_LINK = re.compile(
-    r"^https://github\.com/([A-Za-z0-9][A-Za-z0-9-]{0,38})/([A-Za-z0-9._-]{1,100}?)(?:\.git)?/?$"
+    r"^(?:(?:https?://)?(?:www\.)?github\.com/|git@github\.com:)?"      # the site, however it was copied
+    r"([A-Za-z0-9][A-Za-z0-9-]{0,38})/([A-Za-z0-9._-]{1,100}?)(?:\.git)?"  # owner/repository
+    r"(?:/(?:tree|blob)/([A-Za-z0-9_][A-Za-z0-9._-]{0,200})(?:/[^?#\s]*)?)?"  # a branch, and maybe a file in it
+    r"/?(?:[?#]\S*)?$"
 )
 MAX_UNZIPPED = 200 * 1024 * 1024
 MAX_ENTRIES = 20_000
@@ -24,10 +27,19 @@ class SourceError(Exception):
     """A problem the user can fix, with a message written for them."""
 
 
+def read_link(link: str):
+    """Returns (owner, repository, branch or None), or None if this is not a GitHub link."""
+    match = GITHUB_LINK.match(link.strip())
+    if not match or match.group(2) in {".", ".."}:
+        return None
+    return match.groups()
+
+
 @contextmanager
 def open_source(source: str):
     """Yields (folder, project name). Downloads are removed afterwards."""
-    if source.startswith(("http://", "https://")):
+    looks_like_link = source.startswith(("http://", "https://", "git@", "github.com/", "www.github.com/"))
+    if looks_like_link or (read_link(source) and not Path(source).expanduser().exists()):
         with tempfile.TemporaryDirectory() as temp:
             yield clone_github(source, Path(temp))
         return
@@ -44,16 +56,16 @@ def open_source(source: str):
 
 def clone_github(link: str, temp: Path):
     """Downloads only the newest version of a repository."""
-    match = GITHUB_LINK.match(link.strip())
-    if not match:
+    found = read_link(link)
+    if not found:
         raise SourceError("Use a link like https://github.com/owner/repository")
     if not shutil.which("git"):
         raise SourceError("Git is not installed. Install it, or use a .zip file instead.")
-    owner, repo = match.groups()
+    owner, repo, branch = found
     folder = temp / "repo"
     try:
         done = subprocess.run(
-            ["git", "clone", "--quiet", "--depth", "1", "--",
+            ["git", "clone", "--quiet", "--depth", "1", *(["--branch", branch] if branch else []), "--",
              f"https://github.com/{owner}/{repo}.git", str(folder)],
             capture_output=True, text=True, timeout=180,
             env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_LFS_SKIP_SMUDGE": "1"},

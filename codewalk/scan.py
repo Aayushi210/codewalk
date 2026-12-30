@@ -40,6 +40,15 @@ def hide_secrets(text: str) -> str:
     return KNOWN_KEYS.sub("[hidden]", text)
 
 
+def is_wanted(path: str) -> bool:
+    """Decides from its path alone whether a file is worth reading."""
+    *folders, name = path.split("/")
+    if any(f in SKIP_FOLDERS or (f.startswith(".") and f not in KEEP_HIDDEN) for f in folders):
+        return False
+    known = Path(name).suffix.lower() in LANGUAGES or name in PROJECT_FILES
+    return (known or name.lower().startswith("readme") or name.endswith(".csproj")) and not GENERATED.search(name)
+
+
 def scan(folder: Path):
     """Returns ({path: SourceFile}, notes about anything left out)."""
     files, too_big, capped = {}, 0, False
@@ -51,9 +60,7 @@ def scan(folder: Path):
         for name in sorted(names):
             full = Path(root, name)
             language = LANGUAGES.get(full.suffix.lower())
-            is_readme = name.lower().startswith("readme")
-            wanted = language or name in PROJECT_FILES or is_readme or name.endswith(".csproj")
-            if not wanted or full.is_symlink() or GENERATED.search(name):
+            if not is_wanted(name) or full.is_symlink():
                 continue
             if full.stat().st_size > MAX_BYTES:
                 too_big += 1

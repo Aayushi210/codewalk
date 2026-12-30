@@ -16,7 +16,7 @@ from codewalk.link import build
 from codewalk.pipeline import explain
 from codewalk.render import render
 from codewalk.scan import scan
-from codewalk.source import GITHUB_LINK, SourceError, open_source
+from codewalk.source import SourceError, open_source, read_link
 from codewalk.web import app
 
 SAMPLE = str(Path(__file__).parent.parent / "sample" / "splitmate")
@@ -120,9 +120,17 @@ def test_unsafe_zip_is_refused(tmp_path):
 
 
 def test_only_github_links_are_accepted():
-    assert GITHUB_LINK.match("https://github.com/pallets/flask.git").groups() == ("pallets", "flask")
-    for link in ("https://github.com/a/b; rm -rf /", "https://evil.com/a/b", "http://github.com/a/b", "https://github.com/--x/y"):
-        assert not GITHUB_LINK.match(link)
+    for link in (
+        "https://github.com/pallets/flask", "https://github.com/pallets/flask/", "https://github.com/pallets/flask.git",
+        "http://www.github.com/pallets/flask", "github.com/pallets/flask", "pallets/flask", "git@github.com:pallets/flask.git",
+        "https://github.com/pallets/flask?tab=readme-ov-file", "https://github.com/pallets/flask#readme", "  pallets/flask \n",
+    ):
+        assert read_link(link) == ("pallets", "flask", None), link
+    assert read_link("https://github.com/pallets/flask/tree/main") == ("pallets", "flask", "main")
+    assert read_link("https://github.com/pallets/flask/blob/3.0.x/src/flask/app.py") == ("pallets", "flask", "3.0.x")
+    for link in ("https://github.com/a/b; rm -rf /", "https://evil.com/a/b", "https://github.com/--x/y", "/etc", "../..",
+                 "https://github.com/a/b/tree/--upload-pack=x", "https://github.com/a", "https://github.com/a/..", ""):
+        assert not read_link(link), link
 
 
 def test_web_app(tmp_path):
@@ -208,3 +216,16 @@ def test_chat_without_a_key_says_so(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     reply = TestClient(app).post("/ask", json={"messages": [{"role": "user", "content": "Hi"}]})
     assert reply.status_code == 502 and "ANTHROPIC_API_KEY" in reply.json()["detail"]
+
+
+def test_browser_version_gives_the_same_guide(tmp_path):
+    from codewalk import browser
+    paths = [{"path": p.relative_to(SAMPLE).as_posix(), "size": p.stat().st_size, "type": "blob"}
+             for p in Path(SAMPLE).rglob("*") if p.is_file()]
+    paths += [{"path": "node_modules/x/a.js", "size": 5, "type": "blob"}, {"path": "big.py", "size": 9_000_000, "type": "blob"}]
+    chosen, notes = browser.choose(paths)
+    assert "app/main.py" in chosen and "node_modules/x/a.js" not in chosen and "big.py" not in chosen and notes
+    for path in chosen:
+        (tmp_path / "splitmate" / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "splitmate" / path).write_bytes((Path(SAMPLE) / path).read_bytes())
+    assert browser.make(str(tmp_path / "splitmate"), []) == render(explain(SAMPLE))

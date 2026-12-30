@@ -1,12 +1,96 @@
 <!DOCTYPE html>
-<!-- GitHub Pages opens this file first. It sends visitors to the example guide in docs/. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Codewalk live example</title>
-<meta name="description" content="Codewalk turns any codebase into a guide that is easy to learn from. See an example.">
-<meta http-equiv="refresh" content="0; url=docs/">
+<title>Codewalk</title>
+<meta name="description" content="Paste a GitHub link and get a guide to the code: an architecture map, requests to follow step by step, and the order to read the files in.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:#0b56c0;color:#fff;font:17px/1.5 Overpass,"Segoe UI",system-ui,sans-serif;display:grid;align-items:center}
+main{width:100%;max-width:1160px;margin:auto;padding:32px max(4vw,16px);display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+h1{font-size:clamp(38px,6vw,52px);line-height:1.05;margin:0 0 14px;font-weight:800;text-wrap:balance}p{margin:0 0 18px;max-width:52ch}a{color:#fff;text-underline-offset:3px}
+label{display:block;font-weight:600;margin:0 0 6px}
+input{width:100%;min-height:52px;font:inherit;border:0;border-radius:8px;background:#fff;color:#101b2d;padding:12px 14px;margin-bottom:18px}
+button{font:800 18px Overpass,"Segoe UI",sans-serif;cursor:pointer;border:0;border-radius:8px}
+#go{min-height:54px;width:100%;background:#ffd42a;color:#101b2d}#go:disabled{opacity:.65;cursor:default}
+:focus-visible{outline:3px solid #ffd42a;outline-offset:3px}
+#say{min-height:1.5em;margin:14px 0;font-weight:600}#say.bad{background:#fff;color:#8a1020;border-radius:8px;padding:12px 14px}
+.try{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}.try button{background:none;color:#fff;font-size:17px;font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:10px 0}
+.small{font-size:15px;margin-top:14px}svg{width:100%;height:auto}
+#view{position:fixed;inset:0;display:flex;flex-direction:column;background:#101b2d}#view iframe{flex:1;width:100%;border:0;background:#fff}
+#bar{display:flex;gap:10px;align-items:center;padding:6px max(12px,env(safe-area-inset-left))}#bar b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bar button{min-height:44px;padding:0 14px;background:none;color:#fff;border:2px solid #ffffff80;font-size:15px;font-weight:600;white-space:nowrap}
+@media(max-width:760px){main{grid-template-columns:1fr;gap:28px}svg{display:none}}
+</style>
 </head>
-<body><p><a href="docs/">Open the example guide</a></p></body>
+<body>
+<main id="home">
+<form id="form">
+  <h1>Understand any codebase</h1>
+  <p>Paste a GitHub link. You get a map of how the project fits together, one request to follow from click to database, and the order to read the files in.</p>
+  <label for="link">GitHub link</label>
+  <input id="link" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://github.com/owner/repository">
+  <label for="file">Or a .zip of the project, for private code</label>
+  <input id="file" type="file" accept=".zip">
+  <button id="go">Create the guide</button>
+  <p id="say" role="status"></p>
+  <div class="try"><span>Try one:</span><button type="button" data-link="Aayushi210/codewalk">Codewalk itself</button><button type="button" data-link="pallets/flask">Flask</button><a href="docs/">SplitMate example</a></div>
+  <p class="small">Everything runs in your browser. Your code is not uploaded anywhere. <a href="https://github.com/Aayushi210/codewalk">Get the code</a></p>
+</form>
+<svg viewBox="0 0 420 460" role="img" aria-label="A route passing through a screen, a front door, rules and data" font-family="Overpass,Segoe UI,sans-serif" font-weight="600" font-size="17">
+  <g stroke="#fff" stroke-opacity=".4"><path d="M0 115H420M0 230H420M0 345H420"/><path d="M90 75V265M330 75V150M330 190V380" fill="none" stroke-width="2"/></g>
+  <path d="M210 58C210 110 210 120 210 172S110 240 110 287 250 350 250 402" fill="none" stroke="#ffd42a" stroke-width="8"/>
+  <g fill="#fff"><rect x="140" y="36" width="140" height="44" rx="8"/><rect x="140" y="151" width="140" height="44" rx="8"/><rect x="40" y="266" width="140" height="44" rx="8"/><rect x="290" y="151" width="90" height="44" rx="8"/><rect x="180" y="381" width="140" height="44" rx="8" fill="#ffd42a"/></g>
+  <g fill="#101b2d" text-anchor="middle"><text x="210" y="64">Screen</text><text x="210" y="179">Front door</text><text x="110" y="294">Rules</text><text x="335" y="179">Login</text><text x="250" y="409">Data</text></g>
+</svg>
+</main>
+<section id="view" hidden><div id="bar"><b id="name"></b><button id="copy">Copy link</button><button id="save">Download</button><button id="again">New project</button></div><iframe id="guide" title="Code guide" allow="clipboard-write"></iframe></section>
+<script>
+const $ = id => document.getElementById(id);
+let worker = null, page = '';
+
+function tell(text, bad = false) { $('say').textContent = text; $('say').classList.toggle('bad', bad); }
+
+function start(job) {
+  worker ??= new Worker('worker.js', { type: 'module' });
+  $('go').disabled = true; tell('Starting');
+  worker.onmessage = ({ data }) => {
+    if (data.say) return tell(data.say);
+    $('go').disabled = false;
+    if (data.problem) return tell(data.problem, true);
+    tell(''); URL.revokeObjectURL(page);
+    page = URL.createObjectURL(new Blob([data.html], { type: 'text/html' }));
+    $('guide').contentWindow.location.replace(page); $('name').textContent = data.name; $('copy').hidden = !data.link;
+    $('home').hidden = true; $('view').hidden = false; document.title = `${data.name} code guide`;
+    // The address now names the project, so it can be shared or reopened
+    const address = data.link ? `?repo=${data.link}` : location.pathname;
+    if (location.search !== address) history.pushState({}, '', address);
+  };
+  worker.onerror = () => { worker = null; $('go').disabled = false; tell('Codewalk could not start. Reload the page and try again.', true); };
+  worker.postMessage(job);
+}
+
+function goHome() { $('view').hidden = true; $('home').hidden = false; $('guide').contentWindow.location.replace('about:blank'); document.title = 'Codewalk'; }
+
+$('form').onsubmit = event => {
+  event.preventDefault();
+  const link = $('link').value.trim(), file = $('file').files[0];
+  if (link) start({ link }); else if (file) start({ file }); else { tell('Paste a GitHub link or choose a .zip file first.', true); $('link').focus(); }
+};
+$('link').oninput = () => { if ($('link').value) $('file').value = ''; };
+$('file').onchange = () => { $('link').value = ''; };
+document.querySelector('.try').onclick = event => { const link = event.target.dataset.link; if (link && !$('go').disabled) { $('link').value = `https://github.com/${link}`; start({ link }); } };
+$('again').onclick = () => { goHome(); $('form').reset(); history.pushState({}, '', location.pathname); $('link').focus(); };
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(location.href); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Copy it from the address bar'; } setTimeout(() => $('copy').textContent = 'Copy link', 1800); };
+$('save').onclick = () => { const a = document.createElement('a'); a.href = page; a.download = `${$('name').textContent.replace(/\W+/g, '-')}-guide.html`; a.click(); };
+
+function open() {
+  const repo = new URLSearchParams(location.search).get('repo');
+  goHome(); if (repo) { $('link').value = repo; start({ link: repo }); }
+}
+window.onpopstate = open; open();
+</script>
+</body>
 </html>

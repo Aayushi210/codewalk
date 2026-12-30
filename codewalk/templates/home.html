@@ -11,7 +11,7 @@ body{margin:0;min-height:100vh;background:#0b56c0;color:#fff;font:17px/1.5 Overp
 main{width:100%;max-width:1080px;margin:auto;display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
 h1{font-size:clamp(38px,6vw,52px);line-height:1.05;margin:0 0 14px;font-weight:800;text-wrap:balance}p{margin:0 0 18px;max-width:52ch}
 label{display:block;font-weight:600;margin:0 0 6px}
-input[type=url],input[type=file]{width:100%;min-height:50px;font:inherit;font-size:16px;border:0;border-radius:8px;background:#fff;color:#101b2d;padding:11px 14px;margin-bottom:18px}
+input[type=text],input[type=file]{width:100%;min-height:50px;font:inherit;font-size:16px;border:0;border-radius:8px;background:#fff;color:#101b2d;padding:11px 14px;margin-bottom:18px}
 button{min-height:52px;width:100%;border:0;border-radius:8px;background:#ffd42a;color:#101b2d;font:800 18px Overpass,sans-serif;cursor:pointer}button:disabled{opacity:.6}
 :focus-visible{outline:3px solid #ffd42a;outline-offset:3px}.check{display:flex;gap:10px;margin-bottom:18px}.check[hidden]{display:none}.check input{width:22px;height:22px;flex:none;accent-color:#ffd42a}
 #say{min-height:3em;margin:14px 0 0;font-weight:600}svg{width:100%;height:auto}
@@ -22,7 +22,7 @@ button{min-height:52px;width:100%;border:0;border-radius:8px;background:#ffd42a;
 <form id="form">
   <h1>Understand any codebase</h1>
   <p>Give it a project. You get a map of how it fits together, one request to follow from click to database, and the order to read the files in.</p>
-  <label for="link">GitHub link</label><input id="link" name="link" type="url" placeholder="https://github.com/owner/repository">
+  <label for="link">GitHub link</label><input id="link" name="link" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://github.com/owner/repository">
   <label for="file">Or a .zip of the project</label><input id="file" name="file" type="file" accept=".zip">
   <label class="check" __AI__><input type="checkbox" id="ai" name="use_ai" value="true"><span>Let Claude write clearer explanations. This sends the code to the Claude API.</span></label>
   <button id="go">Create the guide</button>

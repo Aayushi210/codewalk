@@ -10,7 +10,13 @@ Codewalk turns any codebase into a guide that is easy to learn from. Give it a f
 - every file and function explained, with links to what it uses and what uses it
 - how to run the project, words to know, and practice tasks
 
-**[See a live example](https://aayushi210.github.io/codewalk/)**: the guide Codewalk made for the small sample app in this repo.
+## Try it online
+
+**[Open Codewalk](https://aayushi210.github.io/codewalk/)**, paste a link to a public GitHub repository, and read the guide. There is nothing to install. For private code, choose a `.zip`: it is read in your browser and is not uploaded.
+
+You can also share a guide by its address, like `https://aayushi210.github.io/codewalk/?repo=pallets/flask`, or look at [a finished example](https://aayushi210.github.io/codewalk/docs/).
+
+The online version reads up to 700 files of a project, and GitHub allows about 60 projects an hour from one network. Install Codewalk for larger projects or for explanations by Claude.
 
 ## Install it
 
@@ -26,7 +32,7 @@ pip install -e .
 codewalk serve
 ```
 
-Open http://127.0.0.1:8765, then paste a GitHub link or choose a `.zip` file.
+Open http://127.0.0.1:8765, then paste a GitHub link or choose a `.zip` file. Links to a branch, and short ones like `owner/repository`, work too.
 
 ## Use the command line
 
@@ -79,7 +85,7 @@ ai.py              (optional) asks Claude for clearer words
 render.py          puts everything into templates/guide.html
 ```
 
-`pipeline.py` runs these steps in order. `cli.py` and `web.py` are the two ways to start it.
+`pipeline.py` runs these steps in order. `cli.py` and `web.py` start it on your computer. The online version is `index.html` and `worker.js`: they run the same Python code in the browser with Pyodide, through `browser.py`.
 
 ## Limits
 
