@@ -10,6 +10,8 @@ Codewalk turns any codebase into a guide that is easy to learn from. Give it a f
 - every file and function explained, with links to what it uses and what uses it
 - how to run the project, words to know, and practice tasks
 
+**[See a live example](https://aayushi210.github.io/codewalk/)**: the guide Codewalk made for the small sample app in this repo.
+
 ## Install it
 
 You need Python 3.10 or newer, and Git if you want to use GitHub links.
